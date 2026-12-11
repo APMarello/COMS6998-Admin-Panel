@@ -33,12 +33,10 @@ export default async function AdminPage() {
     .maybeSingle();
   if (!profile?.is_superadmin) redirect("/access-denied");
 
-  const [mediaResult, profilesResult, votesResult, promptChainsResult, promptChainStepsResult, llmModelsResult, generationRequestsResult, termsResult, allowedEmailDomainsResult, memePhotos, userMemePhotos] = await Promise.all([
+  const [mediaResult, profilesResult, votesResult, llmModelsResult, generationRequestsResult, termsResult, allowedEmailDomainsResult, memePhotos, userMemePhotos] = await Promise.all([
     supabase.from("ai_generations").select("*").order("created_at", { ascending: false }),
     supabase.from("profiles").select("*").order("created_at", { ascending: false }),
     supabase.from("meme_votes").select("*").order("created_at", { ascending: false }),
-    supabase.from("meme_caption_styles").select("*").order("created_at", { ascending: false }),
-    supabase.from("meme_prompt_chain_steps").select("*").order("created_at", { ascending: false }),
     supabase.from("llm_models").select("*").order("created_at", { ascending: false }),
     supabase.from("ai_generation_requests").select("*"),
     supabase.from("terms").select("*"),
@@ -52,10 +50,6 @@ export default async function AdminPage() {
     initialMedia={mediaResult.data ?? []}
     initialProfiles={profilesResult.data ?? []}
     initialVotes={votesResult.data ?? []}
-    initialPromptChains={promptChainsResult.data ?? []}
-    initialPromptChainSteps={promptChainStepsResult.data ?? []}
-    promptChainsError={promptChainsResult.error?.message ?? ""}
-    promptChainStepsError={promptChainStepsResult.error?.message ?? ""}
     initialLlmModels={llmModelsResult.data ?? []}
     llmModelsError={llmModelsResult.error?.message ?? ""}
     initialGenerationRequests={generationRequestsResult.data ?? []}
