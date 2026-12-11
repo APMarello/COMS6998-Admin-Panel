@@ -8,22 +8,18 @@ import ThemeToggle from "./ThemeToggle";
 const formatDate = (value) => value ? new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(value)) : "—";
 const emptyRow = (columns) => <tr><td className="empty" colSpan={columns}>Nothing to show yet.</td></tr>;
 
-export default function AdminDashboard({ adminName, initialMedia, initialProfiles, initialVotes, initialPromptChains, initialPromptChainSteps, promptChainsError, promptChainStepsError, initialLlmModels, llmModelsError, initialGenerationRequests, generationRequestsError, initialTerms, termsError, initialAllowedEmailDomains, allowedEmailDomainsError, initialMemeImages, memeImagesError }) {
+export default function AdminDashboard({ adminName, initialMedia, initialProfiles, initialVotes, initialLlmModels, llmModelsError, initialGenerationRequests, generationRequestsError, initialTerms, termsError, initialAllowedEmailDomains, allowedEmailDomainsError, initialMemeImages, memeImagesError }) {
   const router = useRouter();
   const [view, setView] = useState("overview");
   const [media, setMedia] = useState(initialMedia);
   const [profiles, setProfiles] = useState(initialProfiles);
   const [votes] = useState(initialVotes);
-  const [promptChains, setPromptChains] = useState(initialPromptChains);
-  const [promptChainSteps, setPromptChainSteps] = useState(initialPromptChainSteps);
   const [llmModels, setLlmModels] = useState(initialLlmModels);
   const [memeImages, setMemeImages] = useState(initialMemeImages);
   const [generationRequests] = useState(() => [...initialGenerationRequests].sort((a, b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0)));
   const [terms, setTerms] = useState(initialTerms);
   const [allowedEmailDomains, setAllowedEmailDomains] = useState(initialAllowedEmailDomains);
   const [editing, setEditing] = useState(null);
-  const [editingChainMix, setEditingChainMix] = useState(null);
-  const [editingChainStep, setEditingChainStep] = useState(null);
   const [editingLlmModel, setEditingLlmModel] = useState(null);
   const [editingMemeImage, setEditingMemeImage] = useState(null);
   const [viewingGenerationRequest, setViewingGenerationRequest] = useState(null);
@@ -45,8 +41,6 @@ export default function AdminDashboard({ adminName, initialMedia, initialProfile
     media: ["Shape the gallery", "Create, correct, or retire AI-generated media."],
     people: ["Know the audience", "Read-only profile directory and roles."],
     votes: ["Every signal counts", "Read-only record of upvotes and downvotes."],
-    promptChainSteps: ["Prompt chain steps", "Read-only ordered steps from meme_prompt_chain_steps."],
-    promptChainMix: ["Prompt chain mix", "Review and update existing caption-style mix records."],
     terms: ["Terms", "Manage application terms and definitions."],
     allowedEmailDomains: ["Allowed e-mail domains", "Manage allowed signup domains."],
     llmModels: ["LLM providers/models", "Manage provider and model records."],
@@ -105,34 +99,6 @@ export default function AdminDashboard({ adminName, initialMedia, initialProfile
     setSaving(false);
     if (error) { setMessage(error.message); return; }
     setProfiles((current) => current.map((item) => item.id === data.id ? data : item));
-  }
-
-  async function saveChainMix(event) {
-    event.preventDefault();
-    setSaving(true); setMessage("");
-    let payload;
-    try { payload = JSON.parse(new FormData(event.currentTarget).get("payload")); }
-    catch { setSaving(false); setMessage("Mix details must be valid JSON."); return; }
-    delete payload.id; delete payload.created_at; delete payload.updated_at;
-    const { data, error } = await createClient().from("meme_caption_styles").update(payload).eq("id", editingChainMix.id).select().single();
-    setSaving(false);
-    if (error) { setMessage(error.message); return; }
-    setPromptChains((current) => current.map((item) => item.id === data.id ? data : item));
-    setEditingChainMix(null);
-  }
-
-  async function saveChainStep(event) {
-    event.preventDefault();
-    setSaving(true); setMessage("");
-    let payload;
-    try { payload = JSON.parse(new FormData(event.currentTarget).get("payload")); }
-    catch { setSaving(false); setMessage("Step details must be valid JSON."); return; }
-    delete payload.id; delete payload.created_at; delete payload.updated_at;
-    const { data, error } = await createClient().from("meme_prompt_chain_steps").update(payload).eq("id", editingChainStep.id).select().single();
-    setSaving(false);
-    if (error) { setMessage(error.message); return; }
-    setPromptChainSteps((current) => current.map((item) => item.id === data.id ? data : item));
-    setEditingChainStep(null);
   }
 
   async function saveLlmModel(event) {
@@ -241,7 +207,7 @@ export default function AdminDashboard({ adminName, initialMedia, initialProfile
   return <main className="admin-shell">
     <aside className="sidebar">
       <div className="brand">AI Humor App<small>ADMIN STUDIO</small></div>
-      <nav aria-label="Admin navigation">{Object.keys(labels).map((key) => <button key={key} className={view === key ? "active" : ""} onClick={() => setView(key)}>{key === "media" ? "AI media" : key === "people" ? "People" : key === "votes" ? "Vote ledger" : key === "promptChainSteps" ? "Chain steps" : key === "promptChainMix" ? "Chain mix" : key === "llmModels" ? "LLM providers/models" : key === "memeImages" ? "Meme images" : key === "generationRequests" ? "Generation requests" : key === "terms" ? "Terms" : key === "allowedEmailDomains" ? "Allowed e-mail domains" : "Overview"}</button>)}</nav>
+      <nav aria-label="Admin navigation">{Object.keys(labels).map((key) => <button key={key} className={view === key ? "active" : ""} onClick={() => setView(key)}>{key === "media" ? "AI media" : key === "people" ? "People" : key === "votes" ? "Vote ledger" : key === "llmModels" ? "LLM providers/models" : key === "memeImages" ? "Meme images" : key === "generationRequests" ? "Generation requests" : key === "terms" ? "Terms" : key === "allowedEmailDomains" ? "Allowed e-mail domains" : "Overview"}</button>)}</nav>
       <div className="account"><span>{adminName}</span><button onClick={signOut}>Sign out</button></div>
     </aside>
     <section className="admin-content">
@@ -261,8 +227,6 @@ export default function AdminDashboard({ adminName, initialMedia, initialProfile
       {view === "media" && <section className="panel"><PanelHead title="AI-generated media" action={<button className="primary compact" onClick={() => { setMessage(""); setEditing({}); }}>+ New generation</button>} /><Table headings={["Media", "Keyword/prompt (optional)", "Caption", "Created", "Reaction", ""]}>{media.map((item) => <tr key={item.id}><td><img className="media-thumb" src={item.image_url} alt="" /></td><td>{item.prompt_text || item.keyword || item.prompt || "—"}</td><td>{item.content_text || item.caption || "—"}</td><td>{formatDate(item.created_at)}</td><td>↑ {item.upvotes || 0}&nbsp; ↓ {item.downvotes || 0}</td><td className="row-actions"><button onClick={() => setViewingVotesFor(item)}>Votes</button><button onClick={() => { setMessage(""); setEditing(item); }}>Edit</button><button className="danger" onClick={() => deleteMedia(item.id)}>Delete</button></td></tr>)}{!media.length && emptyRow(6)}</Table></section>}
       {view === "people" && <section className="panel"><PanelHead title="Profiles" detail="Directory and whitelist access" /><Table headings={["Person", "Email", "Joined", "Role", "Whitelisted"]}>{profiles.map((profile) => { const isWhitelisted = Boolean(profile.is_whitelisted ?? profile.whitelisted); return <tr key={profile.id}><td><span className="avatar">{(profile.display_name || profile.email || "?").slice(0, 1).toUpperCase()}</span>{profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(" ") || "Unnamed"}</td><td>{profile.email}</td><td>{formatDate(profile.created_at)}</td><td>{profile.is_superadmin ? <span className="admin-pill">SUPERADMIN</span> : <span className="muted">Member</span>}</td><td><label className="check-control"><input type="checkbox" checked={isWhitelisted} disabled={saving} onChange={(event) => updateProfileWhitelist(profile, event.target.checked)} /><span>{isWhitelisted ? "Yes" : "No"}</span></label></td></tr>; })}{!profiles.length && emptyRow(5)}</Table></section>}
       {view === "votes" && <section className="panel"><PanelHead title="Vote ledger" detail="Read-only audit trail" /><Table headings={["Generation", "Voter", "Vote", "When"]}>{votes.map((vote) => <tr key={`${vote.generation_id}-${vote.user_id}`}><td>{mediaById[vote.generation_id]?.content_text || mediaById[vote.generation_id]?.prompt_text || `${vote.generation_id.slice(0, 8)}…`}</td><td>{profileById[vote.user_id]?.display_name || profileById[vote.user_id]?.email || `${vote.user_id.slice(0, 8)}…`}</td><td className={vote.vote > 0 ? "positive" : "negative"}>{vote.vote > 0 ? "↑ Upvote" : "↓ Downvote"}</td><td>{formatDate(vote.created_at)}</td></tr>)}{!votes.length && emptyRow(4)}</Table></section>}
-      {view === "promptChainSteps" && <><ChainStepAnalytics rows={promptChainSteps} /><ChainStepsTable rows={promptChainSteps} error={promptChainStepsError} onEdit={(step) => { setMessage(""); setEditingChainStep(step); }} /></>}
-      {view === "promptChainMix" && <MixTable rows={promptChains} error={promptChainsError} onEdit={(item) => { setMessage(""); setEditingChainMix(item); }} />}
       {view === "llmModels" && <LlmModelsTable rows={llmModels} error={llmModelsError} onCreate={() => { setMessage(""); setEditingLlmModel({}); }} onEdit={(model) => { setMessage(""); setEditingLlmModel(model); }} onDelete={deleteLlmModel} />}
       {view === "memeImages" && <MemeImagesTable images={memeImages} error={memeImagesError} onCreate={() => { setMessage(""); setEditingMemeImage({}); }} onEdit={(image) => { setMessage(""); setEditingMemeImage(image); }} onDelete={deleteMemeImage} />}
       {view === "generationRequests" && <><GenerationRequestAnalytics rows={generationRequests} /><GenerationRequestsTable rows={generationRequests} error={generationRequestsError} onView={setViewingGenerationRequest} /></>}
@@ -271,8 +235,6 @@ export default function AdminDashboard({ adminName, initialMedia, initialProfile
     </section>
     {editing && <MediaEditor item={editing} library={memeImages} saving={saving} onClose={() => setEditing(null)} onSave={saveMedia} />}
     {viewingVotesFor && <VoteModal generation={viewingVotesFor} votes={votes.filter((vote) => vote.generation_id === viewingVotesFor.id)} profiles={profileById} onClose={() => setViewingVotesFor(null)} />}
-    {editingChainMix && <ChainMixModal item={editingChainMix} saving={saving} onClose={() => setEditingChainMix(null)} onSave={saveChainMix} />}
-    {editingChainStep && <ChainStepModal item={editingChainStep} saving={saving} onClose={() => setEditingChainStep(null)} onSave={saveChainStep} />}
     {editingLlmModel && <LlmModelModal item={editingLlmModel} saving={saving} onClose={() => setEditingLlmModel(null)} onSave={saveLlmModel} />}
     {editingMemeImage && <MemeImageModal image={editingMemeImage} saving={saving} onClose={() => setEditingMemeImage(null)} onSave={saveMemeImage} />}
     {viewingGenerationRequest && <GenerationRequestModal request={viewingGenerationRequest} onClose={() => setViewingGenerationRequest(null)} />}
@@ -282,23 +244,12 @@ export default function AdminDashboard({ adminName, initialMedia, initialProfile
 }
 
 function Stat({ label, value, note, dark, violet }) { return <article className={`stat ${dark ? "dark" : ""} ${violet ? "violet" : ""}`}><p className="eyebrow">{label}</p><strong>{value}</strong><small>{note}</small></article>; }
-function ChainStepAnalytics({ rows }) {
-  const modelCounts = rows.reduce((counts, row) => { const model = llmUsed(row); if (model !== "—") counts[model] = (counts[model] || 0) + 1; return counts; }, {});
-  const topModel = Object.entries(modelCounts).sort(([, a], [, b]) => b - a)[0];
-  return <div className="stats compact-stats"><Stat label="Total steps" value={rows.length} note="Configured prompt steps" /><Stat label="Most-used model" value={topModel?.[0] || "—"} note={topModel ? `${topModel[1]} step${topModel[1] === 1 ? "" : "s"}` : "No model recorded"} violet /><Stat label="Models used" value={Object.keys(modelCounts).length} note="Distinct LLMs" /></div>;
-}
 function GenerationRequestAnalytics({ rows }) { const status = (row) => String(row.status || row.state || "").toLowerCase(); const active = rows.filter((row) => ["pending", "queued", "processing", "running", "in_progress"].includes(status(row))).length; const completed = rows.filter((row) => ["completed", "complete", "succeeded", "success", "done"].includes(status(row))).length; const failed = rows.filter((row) => ["failed", "error", "cancelled", "canceled"].includes(status(row))).length; return <div className="stats compact-stats"><Stat label="Total requests" value={rows.length} note="All generation requests" /><Stat label="Active" value={active} note="Queued or processing" dark /><Stat label="Completed" value={completed} note="Successful requests" violet /><Stat label="Failed" value={failed} note="Failed or cancelled" /></div>; }
 function PanelHead({ title, detail, action }) { return <header className="panel-head"><h2>{title}</h2>{action || <span className="muted">{detail}</span>}</header>; }
 function Table({ headings, children }) { return <div className="table-wrap"><table><thead><tr>{headings.map((heading, index) => <th key={index}>{heading}</th>)}</tr></thead><tbody>{children}</tbody></table></div>; }
 
-function ReadTable({ title, rows, error }) { const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row)))).filter((column) => !["id", "created_at", "updated_at", "llm", "llm_used", "llm_model", "llm_model_id", "model", "model_id"].includes(column)).slice(0, 6); return <section className="panel"><PanelHead title={title} detail="Read-only" />{error ? <p className="form-note">Could not load this table: {error}</p> : <Table headings={[...(columns.length ? columns : ["Record"]), "LLM used"]}>{rows.map((row) => <tr key={row.id}>{columns.map((column) => <td key={column}>{formatCell(row[column])}</td>)}<td>{llmUsed(row)}</td></tr>)}{!rows.length && emptyRow(Math.max(2, columns.length + 1))}</Table>}</section>; }
-function ChainStepsTable({ rows, error, onEdit }) { const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row)))).filter((column) => !["id", "created_at", "updated_at", "llm", "llm_used", "llm_model", "llm_model_id", "model", "model_id"].includes(column)).slice(0, 6); return <section className="panel"><PanelHead title="Prompt chain steps" detail="Update existing steps" />{error ? <p className="form-note">Could not load this table: {error}</p> : <Table headings={[...(columns.length ? columns : ["Record"]), "LLM used", ""]}>{rows.map((row) => <tr key={row.id}>{columns.map((column) => <td key={column}>{formatCell(row[column])}</td>)}<td>{llmUsed(row)}</td><td className="row-actions"><button onClick={() => onEdit(row)}>Edit</button></td></tr>)}{!rows.length && emptyRow(Math.max(3, columns.length + 2))}</Table>}</section>; }
 function GenerationRequestsTable({ rows, error, onView }) { const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row)))).filter((column) => !["id", "created_at", "updated_at"].includes(column)).slice(0, 7); return <section className="panel"><PanelHead title="Generation requests" detail="Select a row to view all details" />{error ? <p className="form-note">Could not load this table: {error}</p> : <Table headings={[...(columns.length ? columns : ["Request"]), "Created"]}>{rows.map((row) => <tr key={row.id} className="request-row" onClick={() => onView(row)}>{columns.map((column) => <td className="request-cell" key={column} title={formatCell(row[column])}>{formatCell(row[column])}</td>)}<td>{formatDate(row.created_at)}</td></tr>)}{!rows.length && emptyRow(Math.max(2, columns.length + 1))}</Table>}</section>; }
-function MixTable({ rows, error, onEdit }) { const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row)))).filter((column) => !["id", "created_at", "updated_at", "llm", "llm_used", "llm_model", "llm_model_id", "model", "model_id"].includes(column)).slice(0, 5); return <section className="panel"><PanelHead title="Prompt chain mix" detail="Update existing records" />{error ? <p className="form-note">Could not load this table: {error}</p> : <Table headings={[...columns, "LLM used", ""]}>{rows.map((row) => <tr key={row.id}>{columns.map((column) => <td key={column}>{formatCell(row[column])}</td>)}<td>{llmUsed(row)}</td><td className="row-actions"><button onClick={() => onEdit(row)}>Edit mix</button></td></tr>)}{!rows.length && emptyRow(columns.length + 2)}</Table>}</section>; }
 function formatCell(value) { return value === null || value === undefined || value === "" ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value); }
-function llmUsed(row) { const value = row.llm_used || row.llm || row.llm_model || row.model || row.llm_model_id || row.model_id; return typeof value === "object" ? value.name || value.display_name || value.model_name || value.id || "—" : formatCell(value); }
-function ChainMixModal({ item, saving, onClose, onSave }) { const initialValue = JSON.stringify(Object.fromEntries(Object.entries(item).filter(([key]) => !["id", "created_at", "updated_at"].includes(key))), null, 2); return <div className="modal-backdrop" role="dialog" aria-modal="true"><form className="modal" onSubmit={onSave}><p className="eyebrow">Prompt chain mix</p><h2>Update mix</h2><label>Mix details (JSON)<textarea name="payload" defaultValue={initialValue} required spellCheck="false" /></label><p className="form-note">Only existing records can be updated here. IDs and timestamps are preserved automatically.</p><div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button className="primary" disabled={saving}>{saving ? "Saving…" : "Save mix"}</button></div></form></div>; }
-function ChainStepModal({ item, saving, onClose, onSave }) { const initialValue = JSON.stringify(Object.fromEntries(Object.entries(item).filter(([key]) => !["id", "created_at", "updated_at"].includes(key))), null, 2); return <div className="modal-backdrop" role="dialog" aria-modal="true"><form className="modal" onSubmit={onSave}><p className="eyebrow">Prompt chain step</p><h2>Update step</h2><label>Step details (JSON)<textarea name="payload" defaultValue={initialValue} required spellCheck="false" /></label><p className="form-note">Only existing steps can be updated here. IDs and timestamps are preserved automatically.</p><div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button className="primary" disabled={saving}>{saving ? "Saving…" : "Save step"}</button></div></form></div>; }
 function LlmModelsTable({ rows, error, onCreate, onEdit, onDelete }) { const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row)))).filter((column) => !["id", "created_at", "updated_at"].includes(column)).slice(0, 6); return <section className="panel"><PanelHead title="LLM providers/models" action={<button className="primary compact" onClick={onCreate}>+ New record</button>} />{error ? <p className="form-note">Could not load this table: {error}</p> : <Table headings={[...(columns.length ? columns : ["Record"]), ""]}>{rows.map((row) => <tr key={row.id}>{columns.map((column) => <td key={column}>{formatCell(row[column])}</td>)}<td className="row-actions"><button onClick={() => onEdit(row)}>Edit</button><button className="danger" onClick={() => onDelete(row)}>Delete</button></td></tr>)}{!rows.length && emptyRow(Math.max(2, columns.length + 1))}</Table>}</section>; }
 function LlmModelModal({ item, saving, onClose, onSave }) { const initialValue = JSON.stringify(Object.fromEntries(Object.entries(item).filter(([key]) => !["id", "created_at", "updated_at"].includes(key))), null, 2); return <div className="modal-backdrop" role="dialog" aria-modal="true"><form className="modal" onSubmit={onSave}><p className="eyebrow">LLM model</p><h2>{item.id ? "Edit model" : "New model"}</h2><label>Model details (JSON)<textarea name="payload" defaultValue={initialValue} required spellCheck="false" /></label><p className="form-note">IDs and timestamps are managed automatically.</p><div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button className="primary" disabled={saving}>{saving ? "Saving…" : "Save model"}</button></div></form></div>; }
 function MediaEditor({ item, library, saving, onClose, onSave }) { const [source, setSource] = useState(item.image_url ? "current" : "library"); const [selectedUrl, setSelectedUrl] = useState(""); const previewUrl = source === "current" ? item.image_url : source === "library" ? selectedUrl : ""; return <div className="modal-backdrop" role="dialog" aria-modal="true"><form className="modal" onSubmit={onSave}><p className="eyebrow">Generation record</p><h2>{item.id ? "Edit generation" : "New AI media"}</h2><label>Keyword / prompt (optional)<input name="prompt_text" defaultValue={item.prompt_text || item.keyword || item.prompt || ""} /></label><label>Content / caption<input name="content_text" required defaultValue={item.content_text || ""} /></label><label>Photo source<select name="image_source" value={source} onChange={(event) => setSource(event.target.value)}>{item.image_url && <option value="current">Keep current photo</option>}<option value="library">Choose from photo library</option><option value="upload">Upload a new photo</option></select></label>{source === "library" && <><input type="hidden" name="library_url" value={selectedUrl} /><div className="library-picker" role="group" aria-label="Photo library">{library.map((image) => <button type="button" key={`${image.bucket}:${image.path}`} className={selectedUrl === image.url ? "selected" : ""} onClick={() => setSelectedUrl(image.url)} aria-pressed={selectedUrl === image.url}><img src={image.url} alt={image.name} /><span>{image.name}</span><small>{image.bucket}</small></button>)}{!library.length && <p className="empty">No library images are available.</p>}</div></>}{source === "upload" && <><label>Upload bucket<select name="image_bucket" defaultValue="meme_photos"><option value="meme_photos">meme_photos</option><option value="user_meme_photos">user_meme_photos</option></select></label><label>New photo<input name="image_file" type="file" accept="image/*" required /></label></>}{previewUrl && <img className="edit-media-preview" src={previewUrl} alt="Selected generation preview" />}{item.id && <div className="vote-summary" aria-label="Read-only community votes"><span>Community votes</span><strong>↑ {item.upvotes || 0} <i>upvotes</i></strong><strong>↓ {item.downvotes || 0} <i>downvotes</i></strong></div>}<div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button className="primary" disabled={saving}>{saving ? "Saving…" : "Save record"}</button></div></form></div>; }
